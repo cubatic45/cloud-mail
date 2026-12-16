@@ -1,3 +1,4 @@
+import { acceptsAlias } from '../agent/lifecycle'
 import orm from '../entity/orm';
 import email from '../entity/email';
 import { emailListColumns, emailBriefColumns, EMAIL_LIST_TEXT_LEN } from '../lib/email-list-columns';
@@ -996,6 +997,12 @@ const emailService = {
 				accountRow = allAccounts.find(accountRow => accountRow.email.toLowerCase() === baseEmail.toLowerCase());
 			}
 
+			if (!await acceptsAlias(c.env.db,email,accountRow)) {
+				emailValues.status = emailConst.status.BOUNCED;
+				emailValues.message = 'Test mailbox unavailable';
+				emailDataList.push(emailValues);
+				continue;
+			}
 			//如果收件人存在就把邮件信息改成收件人的
 			if (accountRow) {
 

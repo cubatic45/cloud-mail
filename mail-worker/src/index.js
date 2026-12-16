@@ -1,3 +1,4 @@
+import { purge } from './agent/lifecycle'
 import { agentFetch } from './agent/oauth'
 import app from './hono/webs';
 import { email } from './email/email';
@@ -64,6 +65,7 @@ export default {
 			return;
 		}
 
+		ctx.waitUntil(purge(env.db))
 		await verifyRecordService.clearRecord({ env })
 		await userService.resetDaySendCount({ env })
 		await emailService.completeReceiveAll({ env })

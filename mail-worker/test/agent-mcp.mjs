@@ -1,4 +1,5 @@
 // node --test test/agent-mcp.mjs (Node 22.13+)
+import { acceptsAlias, purge } from '../src/agent/lifecycle.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -9,15 +10,16 @@ test('MCP quotas, isolation, disabled users and transport',async()=>{
  const sql=new DatabaseSync(':memory:')
  sql.exec(readFileSync(new URL('../src/agent/schema.sql',import.meta.url),'utf8'))
  sql.exec(`
+ CREATE TABLE attachments(email_id); CREATE TABLE star(email_id);
  CREATE TABLE user(user_id,email,status,is_del);
  CREATE TABLE account(account_id,user_id,email,status,is_del);
  CREATE TABLE email(email_id,user_id,account_id,to_email,type,status,is_del,subject,text,content,create_time,send_email);
  INSERT INTO user VALUES (1,'a@example.org',0,0),(2,'b@example.org',0,0);
  INSERT INTO account VALUES(11,1,'a@example.org',0,0),(12,2,'b@example.org',0,0);
  INSERT INTO agent_access(user_id,enabled,max_active,max_daily) VALUES(1,1,1,2),(2,1,10,20);`)
- const env={db:{prepare(query){
+ const env={db:{batch:ops=>ops.map(op=>op.run()),prepare(query){
   const q=sql.prepare(query)
-  return {bind(...p){ return {
+  return {run:()=>({meta:q.run()}),bind(...p){ return {
    first:()=>q.get(...p),all:()=>({results:q.all(...p)}),run:()=>({meta:q.run(...p)})
   }}}
  }}}
@@ -27,7 +29,7 @@ test('MCP quotas, isolation, disabled users and transport',async()=>{
   const {result,error}=await response.json()
   return result?.content?JSON.parse(result.content[0].text):result||error
  }
- assert.equal((await rpc(1,null,{},'tools/list')).tools.length,8)
+ assert.equal((await rpc(1,null,{},'tools/list')).tools.length,11)
  assert.equal((await rpc(1,'whoami')).email,'a@example.org')
  assert.equal(await rpc(3,'whoami'),403)
  const {address}=await rpc(1,'create_test_mailbox')
@@ -45,9 +47,34 @@ test('MCP quotas, isolation, disabled users and transport',async()=>{
  assert.ok((await rpc(1,'get_message',{address,id:2})).error)
  assert.ok((await rpc(2,'get_message',{address,id:1})).error)
  assert.equal((await rpc(1,'get_message',{address,id:1,userId:2})).code,-32602)
- sql.exec('UPDATE agent_mailbox SET expires=0')
+ const account={userId:1,accountId:11}
+ assert.ok(await acceptsAlias(env.db,address,account))
+ assert.ok(await acceptsAlias(env.db,'a+ordinary@example.org',account))
+ assert.equal(await acceptsAlias(env.db,address,{...account,userId:2}),false)
+ for(const n of ['clear_test_mailbox','delete_test_mailbox','extend_test_mailbox']){
+  const extra=n==='extend_test_mailbox'?{hours:1}:{}
+  assert.ok((await rpc(2,n,{address,...extra})).error)
+  assert.ok((await rpc(1,n,{address:'a@example.org',...extra})).error)
+ }
+ const before=sql.prepare('SELECT created,expires FROM agent_mailbox').get()
+ assert.equal((await rpc(1,'extend_test_mailbox',{address,hours:1})).expires,before.expires+3600)
+ assert.equal((await rpc(1,'extend_test_mailbox',{address,hours:168})).expires,before.created+604800)
+ sql.exec('INSERT INTO attachments VALUES (1),(2); INSERT INTO star VALUES (1),(2)')
+ assert.equal((await rpc(1,'clear_test_mailbox',{address})).deleted_messages,1)
+ for(const table of ['attachments','star']) assert.equal(sql.prepare('SELECT email_id FROM '+table).get().email_id,2)
+ assert.equal((await rpc(1,'list_messages',{address})).messages.length,0)
+ const insert=addr=>sql.prepare('INSERT INTO email(email_id,user_id,account_id,type,to_email) VALUES(5,1,11,0,?)').run(addr)
+ insert(address)
+ assert.equal((await rpc(1,'delete_test_mailbox',{address})).deleted_messages,1)
+ assert.equal(await acceptsAlias(env.db,address,account),false)
  assert.ok((await rpc(1,'list_messages',{address})).error)
- assert.ok((await rpc(1,'create_test_mailbox')).address)
+ const next=await rpc(1,'create_test_mailbox')
+ assert.ok(next.address)
+ insert(next.address)
+ sql.exec('UPDATE agent_mailbox SET expires=unixepoch()-1')
+ assert.equal((await purge(env.db)).deleted_messages,1)
+ assert.equal(sql.prepare('SELECT count(*) n FROM email').get().n,3)
+ assert.equal(await acceptsAlias(env.db,next.address,account),false)
  sql.exec('UPDATE agent_mailbox SET expires=0')
  assert.ok((await rpc(1,'create_test_mailbox')).error)
  sql.exec('UPDATE user SET status=1 WHERE user_id=1')

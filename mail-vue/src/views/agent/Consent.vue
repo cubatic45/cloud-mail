@@ -11,13 +11,13 @@
         <code dir="ltr">{{ info.redirectUri }}</code>
         <ul v-if="zh">
           <li>查看账户邮箱地址和配额</li>
-          <li>创建有效期为 24 小时的测试别名，读取测试邮件</li>
-          <li>无权读取普通邮件、发信或删除邮件</li>
+          <li>创建、读取、清空、延期和删除测试邮箱。默认 24 小时，最长 7 天</li>
+          <li>清空、删除或到期将永久清理测试邮件。无权操作普通邮件或发信。授权最长 90 天</li>
         </ul>
         <ul v-else>
           <li>View account address and quotas</li>
-          <li>Create 24-hour test aliases and read test mail</li>
-          <li>No access to regular mail, sending or deletion</li>
+          <li>Create, read, clear, extend and delete test aliases (24 hours, up to 7 days)</li>
+          <li>Clearing, deleting or expiry permanently removes test mail. No regular mail access or sending. Authorization lasts up to 90 days.</li>
         </ul>
         <p>{{ zh ? '仅批准你主动发起的请求。可在设置中撤销授权。' : 'Only approve a request you initiated. Revoke access in Settings.' }}</p>
         <footer>

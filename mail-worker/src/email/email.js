@@ -1,3 +1,4 @@
+import { acceptsAlias } from '../agent/lifecycle'
 import PostalMime from 'postal-mime';
 import emailService from '../service/email-service';
 import accountService from '../service/account-service';
@@ -72,6 +73,10 @@ export async function email(message, env, ctx) {
 			}
 		}
 
+		if (!await acceptsAlias(env.db,message.to,account)) {
+			message.setReject('Test mailbox unavailable');
+			return;
+		}
 		if (!account && noRecipient === settingConst.noRecipient.CLOSE) {
 			message.setReject('Recipient not found');
 			return;

@@ -63,7 +63,7 @@ async function consent(request, env) {
 	if (url.pathname !== '/api/agent/consent' || typeof body.allow !== 'boolean') return deny()
 	if (!body.allow) return reply(result.ok({redirectUri:authorizationErrorRedirect(auth,'access_denied')}))
 	const {redirectTo} = await provider.completeAuthorization({
-		request:auth,userId:id,metadata:{clientName},props:{userId:Number(id),generation:user.generation},scope:auth.scope,
+		request:auth,userId:id,metadata:{clientName},props:{userId:Number(id),generation:user.generation,lifecycle:true},scope:auth.scope,
 		revokeExistingGrants:false
 	})
 	return reply(result.ok({redirectUri:redirectTo}))
@@ -87,6 +87,7 @@ export async function agentFetch(request,env,ctx) {
 		apiHandler:{async fetch(req,bindings,context) {
 			const id = context.props.userId
 			const user = await authorizeUser(bindings,id)
+			if (!context.props.lifecycle) return new Response('Reauthorize for mailbox lifecycle access',{status:401})
 			if (!user || user.generation !== context.props.generation) return new Response('Forbidden',{status:403})
 			return handleMcp(req,bindings,id)
 		}},
@@ -102,7 +103,7 @@ export async function agentFetch(request,env,ctx) {
 				return {code:'invalid_redirect_uri',description:'Only loopback redirects are accepted',status:400}
 		},
 		scopesSupported:['mail.test','offline_access'],
-		allowTokenExchangeGrant:false,accessTokenTTL:1800,refreshTokenTTL:2592000,clientRegistrationTTL:7776000
+		allowTokenExchangeGrant:false,accessTokenTTL:1800,refreshTokenTTL:7776000,clientRegistrationTTL:7776000
 	})
 	return provider.fetch(request,{...env,OAUTH_KV:env.kv},ctx)
 }
