@@ -1,3 +1,4 @@
+import { agentFetch } from './agent/oauth'
 import app from './hono/webs';
 import { email } from './email/email';
 import userService from './service/user-service';
@@ -13,6 +14,19 @@ export default {
 	 async fetch(req, env, ctx) {
 
 		const url = new URL(req.url)
+
+		if (url.pathname === '/authorize-agent') {
+			const page = new Response(await env.assets.fetch(req).then(r => r.body), {
+				headers: { 'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',
+					'Content-Security-Policy':"frame-ancestors 'none'", 'Referrer-Policy':'no-referrer' }
+			})
+			return page
+		}
+		if (url.pathname === '/mcp' || url.pathname.startsWith('/.well-known/') ||
+			url.pathname.startsWith('/agent/') || url.pathname.startsWith('/api/agent/')) {
+			const response = await agentFetch(req, env, ctx)
+			if (response) return response
+		}
 
 		// WebSocket：浏览器连 /realtime，转到 MailHub Durable Object
 		if (url.pathname === '/realtime') {

@@ -37,7 +37,7 @@ const loginService = {
 			throw new BizError(t('regDisabled'));
 		}
 
-		if (!verifyUtils.isEmail(email)) {
+		if (!verifyUtils.isEmail(email) || email.includes('+')) {
 			throw new BizError(t('notEmail'));
 		}
 

@@ -98,6 +98,7 @@
                 <el-button size="small" type="primary">{{ $t('action') }}</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
+                    <el-dropdown-item v-if="userStore.user.type === 0" @click="agentPolicy.open(props.row)">MCP</el-dropdown-item>
                     <el-dropdown-item @click="openSetPwd(props.row)" >{{ $t('chgPwd') }}</el-dropdown-item>
                     <el-dropdown-item @click="openSetType(props.row)" >{{ $t('perm') }}</el-dropdown-item>
                     <template v-if="props.row.type !== 0">
@@ -317,6 +318,7 @@
     >
       <template #dropdown>
         <el-dropdown-menu>
+          <el-dropdown-item v-if="userStore.user.type === 0" @click="agentPolicy.open(rightClickUser)">MCP</el-dropdown-item>
           <el-dropdown-item @click="openSetPwd(rightClickUser)">
             <template #default>
               <div class="right-dropdown-item">
@@ -373,10 +375,12 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    <AgentPolicy ref="agentPolicy" />
   </div>
 </template>
 
 <script setup>
+import AgentPolicy from "@/views/agent/Policy.vue"
 import {defineOptions, h, reactive, ref, watch} from 'vue'
 import {
   userList,
@@ -444,6 +448,7 @@ const total = ref(0)
 const first = ref(true)
 const scrollbarRef = ref(null)
 const accountLoading = ref(false)
+const agentPolicy = ref(null)
 const dropdownRef = ref(null);
 const dropdownShow = ref(false);
 const rightClickUser = ref({});

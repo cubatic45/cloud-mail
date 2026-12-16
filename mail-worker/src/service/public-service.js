@@ -101,7 +101,7 @@ const publicService = {
 		if (list.length === 0) return;
 
 		for (const emailRow of list) {
-			if (!verifyUtils.isEmail(emailRow.email)) {
+			if (!verifyUtils.isEmail(emailRow.email) || emailRow.email.includes('+')) {
 				throw new BizError(t('notEmail'));
 			}
 

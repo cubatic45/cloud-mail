@@ -509,7 +509,9 @@ async function saveToken(token) {
   routers.forEach(routerData => {
     router.addRoute('layout', routerData);
   });
-  await router.replace({name: 'layout'})
+  const ticket = sessionStorage.getItem('agentConsentTicket')
+  sessionStorage.removeItem('agentConsentTicket')
+  await router.replace(ticket ? {name: 'authorize-agent', query: {ticket}} : {name: 'layout'})
   uiStore.showNotice()
   oauthLoading.value = false;
   bindLoading.value = false;

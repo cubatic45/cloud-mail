@@ -6,6 +6,11 @@ import {cvtR2Url} from "@/utils/convert.js";
 
 const routes = [
     {
+        path: '/authorize-agent',
+        name: 'authorize-agent',
+        component: () => import('@/views/agent/Consent.vue')
+    },
+    {
         path: '/',
         name: 'layout',
         redirect: '/inbox',
@@ -105,6 +110,9 @@ router.beforeEach((to, from, next) => {
     const token = localStorage.getItem('token')
 
     if (!token && !to.path.startsWith('/login')) {
+        if (to.name === 'authorize-agent' && typeof to.query.ticket === 'string') {
+            sessionStorage.setItem('agentConsentTicket', to.query.ticket)
+        }
         return next({name: 'login'})
     }
 

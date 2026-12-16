@@ -32,6 +32,7 @@
         </div>
       </div>
     </div>
+    <AgentGrants/>
     <div class="language">
       <div class="title">{{$t('language')}}</div>
       <div class="language-row setting-row">
@@ -81,6 +82,7 @@
   </div>
 </template>
 <script setup>
+import AgentGrants from '@/views/agent/Grants.vue'
 import {reactive, ref, defineOptions} from 'vue'
 import {resetPassword, userDelete} from "@/request/my.js";
 import {useUserStore} from "@/store/user.js";
