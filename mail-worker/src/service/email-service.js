@@ -482,7 +482,7 @@ const emailService = {
 
 		const accountRow = await accountService.selectById(c, accountId);
 
-		if (!accountRow) {
+		if (!accountRow || accountRow.status === 1) {
 			throw new BizError(t('senderAccountNotExist'));
 		}
 
@@ -997,9 +997,9 @@ const emailService = {
 				accountRow = allAccounts.find(accountRow => accountRow.email.toLowerCase() === baseEmail.toLowerCase());
 			}
 
-			if (!await acceptsAlias(c.env.db,email,accountRow)) {
+			if (accountRow?.status === 1 || !await acceptsAlias(c.env.db,email,accountRow)) {
 				emailValues.status = emailConst.status.BOUNCED;
-				emailValues.message = 'Test mailbox unavailable';
+				emailValues.message = 'Mailbox unavailable';
 				emailDataList.push(emailValues);
 				continue;
 			}

@@ -69,3 +69,31 @@ const g=await go('/api/agent/grants')
 await go('/api/agent/revoke',{id:g.data[0].id})
 await go('/mcp',msg,'Bearer '+r.access_token,401)
 console.log('MCP OAuth passed')
+
+// Even a correctly signed ordinary Cloud Mail login cannot request admin privileges.
+assert.equal((await go('/api/agent/consent',{ticket,allow:true,groups:['mail']})).code,403)
+env.admin='qa@example.com'
+for(const groups of [[],['test','test'],['unknown']]){
+ assert.equal((await go('/api/agent/consent',{ticket,allow:true,groups})).code,403)
+}
+async function grant(groups){
+ const {data}=await go('/api/agent/consent',{ticket,allow:true,groups})
+ const code=new URL(data.redirectUri).searchParams.get('code')
+ return go('/agent/token',new URLSearchParams({code,client_id,redirect_uri,resource,code_verifier,grant_type:'authorization_code'}))
+}
+const monitoring=await grant(['monitor'])
+const names=async t=>(await go('/mcp',msg,'Bearer '+t.access_token)).result.tools.map(tool=>tool.name)
+const expected=['whoami','get_mail_statistics','get_system_stats','get_audit_logs']
+assert.deepEqual(await names(monitoring),expected)
+const renewed=await go('/agent/token',new URLSearchParams({refresh_token:monitoring.refresh_token,client_id,grant_type:'refresh_token'}))
+assert.deepEqual(await names(renewed),expected)
+for(const name of ['get_any_message','delete_test_mailbox','create_test_mailbox','create_user','cleanup_expired']){
+ const request={...msg,method:'tools/call',params:{name,arguments:{}}}
+ assert.equal((await go('/mcp',request,'Bearer '+renewed.access_token)).error.code,-32602)
+}
+const all=await grant(['test','monitor','users','system','mail','mailboxes'])
+assert.equal(new Set(await names(all)).size,31)
+assert.equal((await names(await grant(undefined))).length,11)
+env.admin='other@example.com'
+assert.equal((await names(all)).length,11)
+console.log('Scoped consent, dispatch, refresh and loss of admin role passed')

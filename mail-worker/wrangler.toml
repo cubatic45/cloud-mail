@@ -28,11 +28,16 @@ name = "forward"		# Forward in-app mail to other verified addresses; not limited
 [ai]
 binding = "ai"
 
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true
+
 [assets]
 binding = "assets"		# Assets binding name; do not change
 directory = "./dist"	# Built Vue assets directory, default dist
 not_found_handling = "single-page-application"
-run_worker_first = [ "/api/*", "/oss/*", "/static/*", "/attachments/*", "/proxy", "/realtime", "/mcp", "/.well-known/*", "/agent/*", "/authorize-agent" ]
+run_worker_first = [ "/api/*", "/oss/*", "/static/*", "/attachments/*", "/proxy", "/realtime", "/mcp", "/.well-known/*", "/agent/*", "/authorize-agent", "/install", "/install/", "/install.md", "/SKILL.md" ]
 
 [triggers]
 crons = ["0 * * * *"]	# Hourly cron; resetDaySendCount only runs at UTC 0

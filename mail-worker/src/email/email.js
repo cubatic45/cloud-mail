@@ -73,8 +73,8 @@ export async function email(message, env, ctx) {
 			}
 		}
 
-		if (!await acceptsAlias(env.db,message.to,account)) {
-			message.setReject('Test mailbox unavailable');
+		if (account?.status === 1 || !await acceptsAlias(env.db,message.to,account)) {
+			message.setReject('Mailbox unavailable');
 			return;
 		}
 		if (!account && noRecipient === settingConst.noRecipient.CLOSE) {

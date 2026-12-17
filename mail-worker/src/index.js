@@ -1,3 +1,4 @@
+import { installation } from './agent/install'
 import { purge } from './agent/lifecycle'
 import { agentFetch } from './agent/oauth'
 import app from './hono/webs';
@@ -16,6 +17,7 @@ export default {
 
 		const url = new URL(req.url)
 
+		if (['/install','/install/','/install.md','/SKILL.md'].includes(url.pathname)) return installation(req)
 		if (url.pathname === '/authorize-agent') {
 			const page = new Response(await env.assets.fetch(req).then(r => r.body), {
 				headers: { 'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store',

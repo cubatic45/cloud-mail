@@ -1,4 +1,5 @@
 import {OAuthProvider, authorizationErrorRedirect} from '@cloudflare/workers-oauth-provider'
+import { groups as allowedGroups, isRoot } from './root'
 import jwtUtils from '../utils/jwt-utils'
 import constant from '../const/constant'
 import KvConst from '../const/kv-const'
@@ -43,7 +44,7 @@ async function consent(request, env) {
 		return reply(result.fail('Login required',401))
 	if (url.pathname === '/api/agent/grants' && request.method === 'GET') {
 		const grants = await provider.listUserGrants(id)
-		return reply(result.ok(grants.items.map(g => ({id:g.id,clientName:g.metadata.clientName,createdAt:g.createdAt}))))
+		return reply(result.ok(grants.items.map(g => ({id:g.id,clientName:g.metadata.clientName,groups:g.metadata.groups??['test'],createdAt:g.createdAt}))))
 	}
 	if (request.method !== 'POST') return deny()
 	const body = await request.json()
@@ -59,11 +60,15 @@ async function consent(request, env) {
 	const client = await provider.lookupClient(auth.clientId)
 	const clientName = String(client.clientName || 'MCP client').slice(0,100)
 	if (url.pathname === '/api/agent/consent-info')
-		return reply(result.ok({clientName,redirectUri:auth.redirectUri,email:user.email}))
+		return reply(result.ok({clientName,redirectUri:auth.redirectUri,email:user.email,isRoot:isRoot(env,user)}))
 	if (url.pathname !== '/api/agent/consent' || typeof body.allow !== 'boolean') return deny()
 	if (!body.allow) return reply(result.ok({redirectUri:authorizationErrorRedirect(auth,'access_denied')}))
+	const groups = body.groups === undefined ? ['test'] : body.groups
+	if (!Array.isArray(groups) || !groups.length || groups.length>allowedGroups.length ||
+		new Set(groups).size !== groups.length ||
+		groups.some(g => !allowedGroups.includes(g) || (g !== 'test' && !isRoot(env,user)))) return deny()
 	const {redirectTo} = await provider.completeAuthorization({
-		request:auth,userId:id,metadata:{clientName},props:{userId:Number(id),generation:user.generation,lifecycle:true},scope:auth.scope,
+		request:auth,userId:id,metadata:{clientName,groups},props:{groups,userId:Number(id),generation:user.generation,lifecycle:true},scope:auth.scope,
 		revokeExistingGrants:false
 	})
 	return reply(result.ok({redirectUri:redirectTo}))
@@ -89,7 +94,7 @@ export async function agentFetch(request,env,ctx) {
 			const user = await authorizeUser(bindings,id)
 			if (!context.props.lifecycle) return new Response('Reauthorize for mailbox lifecycle access',{status:401})
 			if (!user || user.generation !== context.props.generation) return new Response('Forbidden',{status:403})
-			return handleMcp(req,bindings,id)
+			return handleMcp(req,bindings,id,context.props.groups ?? ['test'])
 		}},
 		defaultHandler:{async fetch(req,bindings) {
 			try { return await consent(req,bindings) }

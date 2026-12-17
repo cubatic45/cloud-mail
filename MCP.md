@@ -10,7 +10,24 @@ codex mcp add cloud-mail --url https://mail.example.org/mcp
 
 若终端未自动启动授权，执行 `codex mcp login cloud-mail`。无图形界面的服务器使用 `codex mcp login cloud-mail --no-browser`。登录 Cloud Mail 后检查客户端名称和本地回调地址，确认授权。仅支持本机回调和 S256 PKCE。不要把回调链接发给他人。授权可在设置 → MCP → 管理中撤销。客户端无需 Cloudflare 授权、共享密钥或额外安装包。
 
-## 权限与限制
+## 安装页与 Root 分项授权
+
+访问本站的 `/install` 查看安装页。将 `请按 https://mail.example.org/install.md 安装 Cloud Mail MCP 和 Skill，登录授权由我完成` 中的域名换成实际域名即可交给 Agent。Worker 发布时同时打包仓库里的 `skills/cloud-mail/SKILL.md`，并在 `/SKILL.md` 提供纯文本。
+
+每次授权独立选择范围。普通用户和升级前的有效授权只有 test。Root 根据 Worker 的 admin 配置与当前账户匹配，默认只勾选 test。whoami 对所有授权开放，返回实际权限组。更改已有授权请在设置中撤销对应连接，然后重新登录。多个客户端可分别授权。
+
+| 权限组 | 工具 |
+| --- | --- |
+| test | 下方测试邮箱工具 |
+| mail | list_all_messages、search_all_messages、get_any_message、list_unassigned_messages |
+| mailboxes | create_mailbox、list_all_mailboxes、list_expired_mailboxes、disable_mailbox、restore_mailbox |
+| users | list_users、create_user、set_user_status、generate_invite_code、set_mcp_policy |
+| monitor | get_mail_statistics、get_system_stats、get_audit_logs |
+| system | list_oauth_grants、revoke_oauth_grant、cleanup_expired |
+
+监控设备可只勾选 monitor。mail 能读取所有用户未删除的邮件，可能包含敏感信息。查询授权记录时提供 userId。新用户创建后需管理员在网页设置初始密码。不能通过 MCP 发信、永久删除普通邮件或修改密码。邮箱停用针对收发，历史数据保留。
+
+## 测试邮箱权限与限制
 
 - whoami、list_mailboxes、create_test_mailbox、list_messages、search_messages、get_message、extract_links、wait_for_message。
 - 仅允许查询本人创建且有效的测试别名。使用主地址的 +qa- 标签，主地址 @ 前最多 35 个字符。部分业务不接受加号地址。
@@ -29,6 +46,8 @@ cd mail-worker
 pnpm install --frozen-lockfile
 pnpm exec wrangler d1 execute DATABASE_NAME --remote --file src/agent/schema.sql
 node test/oauth.mjs
+node test/manage.mjs
+node test/admin-read.mjs
 node --test test/agent-mcp.mjs
 ```
 

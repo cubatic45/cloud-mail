@@ -107,6 +107,7 @@
             {{ p.label }}
           </el-button>
         </div>
+        <a v-if="show === 'login'" class="install-link" href="/install" target="_blank" rel="noopener noreferrer">{{ $i18n.locale === 'zh' ? 'MCP 和 Skill 安装指南 ↗' : 'Install MCP and Skill ↗' }}</a>
         <template v-if="settingStore.settings.register === 0">
           <div class="switch" @click="show = 'register'" v-if="show === 'login'">{{ $t('noAccount') }}
             <span>{{ $t('regSwitch') }}</span></div>
@@ -715,6 +716,7 @@ function submitRegister() {
     font-size: 22px !important;
   }
 
+  .install-link { display:block; margin-top:12px; text-align:center; font-size:13px; color:var(--el-color-primary) }
   .switch {
     margin-top: 20px;
     text-align: center;
